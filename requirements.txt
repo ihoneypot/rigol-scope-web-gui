@@ -1,0 +1,6 @@
+fastapi>=0.115,<1
+pydantic>=2.7,<3
+uvicorn>=0.32,<1
+websockets>=13,<17
+numpy>=2.0,<3
+plotly>=6,<7

@@ -1,0 +1,9 @@
+{
+  "ip": "192.168.x.x",
+  "port": 5555,
+  "timeout": 5,
+  "start_in_simulation": false,
+  "max_import_mb": 512,
+  "health_seconds": 4,
+  "display_points": 5000
+}

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rigol LAN Dashboard</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="icon" href="data:,">
+<script src="/plotly.js" defer></script>
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 36 36" width="36" height="36"><rect width="36" height="36" rx="10" fill="#3269ed"/><path d="M5 19h6l4-11 5 20 4-13 2 4h5" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>Rigol LAN Dashboard</div>
+ <div class="address"><input aria-label="Instrument IP" id="ip"><span>:</span><input aria-label="Port" id="port" type="number" min="1" max="65535"></div>
+ <button id="connect"></button>
+ <div class="identity"><b id="model"></b><small id="firmware"></small></div>
+ <label class="sim"><input type="checkbox" class="switch" id="simulation">Simulation</label>
+ <button id="theme" title="Toggle theme" data-i="moon"></button>
+</header>
+<main>
+ <aside class="card" id="left">
+  <div class="title"><i data-i="sliders"></i>Acquisition<button data-fold="left" title="Collapse acquisition" data-i="left"></button></div>
+  <section>
+   <div class="buttons"><button class="primary" data-i="camera" id="capture">Capture</button><button data-i="play" id="live">Live</button></div>
+   <div class="label">Channels</div><div class="checks" id="channels"></div>
+   <label>Waveform mode<select id="mode"><option value="NORM">Normal</option><option>RAW</option><option>MAX</option></select></label>
+   <div class="length"><select aria-label="Capture length unit" id="unit"><option value="count">Samples / ch</option><option value="duration">Span (s)</option></select><input id="duration" aria-label="Acquisition span in seconds" type="number" step="any" value=".001" hidden><input aria-label="Samples per channel" id="count" type="number" value="1200" min="1" max="24000000"></div>
+   <label>Start sample<input id="start" type="number" value="1" min="1"></label>
+   <label>Refresh interval<select id="interval"><option value=".1">100 ms</option><option value=".25">250 ms</option><option value=".5" selected>500 ms</option><option value="1">1 s</option><option value="2">2 s</option><option value="5">5 s</option><option value="10">10 s</option></select></label>
+   <div id="statusLine"><span id="trigger"></span><button id="sync" data-i="reset" title="Refresh configuration"></button></div>
+  </section>
+  <div id="controls"></div>
+ </aside>
+ <article class="card" id="scope">
+  <div class="toolbar">
+   <button hidden data-fold="left" title="Acquisition" data-i="left"></button>
+   <strong data-i="wave">Waveform</strong><button id="pause" data-i="pause" title="Pause display" hidden></button>
+   <div class="spacer"></div>
+   <button data-i="zoom" id="zoom" title="Box zoom" class="active"></button>
+   <button data-i="pan" id="pan" title="Pan"></button>
+   <button data-i="reset" id="reset" title="Fit visible waveforms to the plot">Fit</button>
+   <button data-i="grid" id="grid" title="Grid" class="active"></button>
+   <button data-i="cursors" id="cursors" title="Toggle cursors"></button>
+   <button data-i="sliders" id="view" title="Axes and trace settings"></button>
+   <button data-i="expand" id="expand" title="Full screen"></button>
+   <button hidden data-fold="right" title="Measurements" data-i="right"></button>
+  </div>
+  <div class="screen">
+   <div class="screenbar"><span id="source">Awaiting capture</span><span id="stamp"></span></div>
+   <div id="scopeStatus" role="status" hidden></div>
+   <div id="plot"></div>
+   <div id="deltas" hidden></div><div id="legend"></div>
+  </div>
+  <div class="stats" id="stats"></div>
+ </article>
+ <aside class="card" id="right">
+  <div class="title"><i data-i="meter"></i>Measurements<button data-fold="right" title="Collapse measurements" data-i="right"></button></div>
+  <div id="methods"><small id="origin"></small><button id="analyze" data-i="wave">Analyze</button></div>
+  <div id="metrics"></div>
+ </aside>
+ <footer class="card" id="bottom">
+  <div class="title"><div class="tabs">
+   <button class="active" data-tab="rec" data-i="record">Recording</button>
+   <button data-tab="info" data-i="meter">Statistics</button>
+   <button data-tab="logs" data-i="terminal">System log</button>
+   <button data-tab="library" data-i="file">Files</button>
+  </div><div class="spacer"></div><button id="screenShot" data-i="camera" title="Save scope screenshot" hidden></button><button id="import" data-i="upload">Import CSV</button><input id="file" type="file" accept=".csv" hidden><button class="primary" data-i="download" id="export">Export</button><button data-fold="bottom" title="Toggle panel" data-i="down"></button></div>
+  <section>
+    <div id="rec" class="row"><button id="record" data-i="record">Record</button>
+    <select id="limitType" aria-label="Recording limit"><option value="count">Captures</option><option value="seconds">Seconds</option></select>
+    <input id="limit" type="number" value="10" min="1" aria-label="Recording limit value">
+    <progress id="progress" max="1" value="0"></progress><span id="elapsed"></span><span class="hint">Discrete captures · gaps between frames</span></div>
+    <div id="info" class="row" hidden></div>
+    <pre id="logs" hidden></pre><div id="library" hidden></div>
+   </section>
+ </footer>
+</main>
+<dialog id="resumeScope">
+ <div class="title">Scope stopped<button data-close data-i="close" title="Close"></button></div>
+ <section>
+  The scope is showing frozen memory. Run starts acquisition and can replace that data.
+  <label>Live view<select id="liveRange"><option value="display">Full display</option><option value="selected">Current range</option></select></label>
+  <small id="liveHelp"></small>
+  <button id="resumeLive" class="primary wide" data-i="play">Run scope and start Live</button>
+  <button data-close class="wide">Keep stopped</button>
+ </section>
+</dialog>
+<dialog id="files"><div class="title">Export capture<button data-close data-i="close" title="Close"></button></div>
+<section>
+<label>Format<select id="kind"><option value="csv">Waveform CSV</option><option value="json">Metadata JSON</option><option value="measure">Measurements CSV</option><option value="png">Graph PNG</option><option value="svg">Graph SVG</option><option id="physical" value="scope">Scope PNG</option></select></label>
+<div id="csvOpts">
+<div class="label">Channels</div><div id="exportChannels" class="checks"></div>
+<label>Region<select id="region"><option>Entire capture</option><option>Visible region</option><option>Sample range</option></select></label>
+<div id="range" hidden><label>First<input id="first" type="number" value="1"></label><label>Last<input id="last" type="number"></label></div>
+<label>Time reference<select id="relative"><option value="false">Instrument</option><option value="true">Relative</option></select></label>
+</div>
+<label>Filename<input id="filename" placeholder="Auto timestamp"></label>
+<button class="primary wide" data-i="download" id="save">Download</button>
+</section></dialog>
+<dialog id="analysis"><div class="title">Signal analysis<button data-close data-i="close" title="Close"></button></div>
+<section>
+<label>Analysis<select id="analysisKind"><option>Waveform</option><option value="Spectrum">FFT spectrum</option><option value="PID">PID response</option><option id="scpi" value="Scope">Scope readings</option></select></label>
+<div id="python">
+<label>Filter<select id="filter"><option>Off</option><option>Low pass</option><option>High pass</option></select></label>
+<label id="cutoffLabel" hidden>Cutoff (Hz)<input type="number" id="cutoff" value="3000"></label>
+<div id="roles"></div>
+<label id="band" hidden>Settling band<select id="tolerance"><option value="2">±2%</option><option value="5">±5%</option></select></label>
+</div>
+<small id="explain"></small>
+<button class="primary wide" id="calculate">Analyze capture</button>
+</section></dialog>
+<dialog id="display"><div class="title">Display settings<button data-close data-i="close" title="Close"></button></div>
+<section>
+<label>Stack channels<input type="checkbox" class="switch" id="split"></label>
+<label>Automatic scale<input type="checkbox" class="switch" id="auto" checked></label>
+<div id="bounds" hidden></div>
+<label>Line width (px)<input type="number" id="width" value="1.9" min=".25" max="10" step=".25"></label>
+<div id="palette"></div>
+<button class="primary wide" id="applyView">Apply view</button>
+</section></dialog>
+<div id="notice" role="alert" popover="manual" hidden></div>
+</body></html>
